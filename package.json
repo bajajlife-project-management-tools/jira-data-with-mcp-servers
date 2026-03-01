@@ -1,0 +1,16 @@
+{
+    "name": "jira-analytics-platform",
+    "version": "1.0.0",
+    "description": "AI-Driven Jira Analytics Platform with MCP Integration",
+    "private": true,
+    "scripts": {
+        "backend:dev": "cd backend && npm run dev",
+        "frontend:dev": "cd frontend && npm start",
+        "backend:build": "cd backend && npm run build",
+        "frontend:build": "cd frontend && npm run build",
+        "db:init": "cd backend && npm run db:init",
+        "docker:up": "docker-compose up -d",
+        "docker:down": "docker-compose down",
+        "docker:build": "docker-compose build"
+    }
+}

@@ -1,0 +1,70 @@
+version: '3.9'
+
+services:
+  # ── PostgreSQL with pgvector ──────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: jira-analytics-db
+    environment:
+      POSTGRES_DB: jira_analytics
+      POSTGRES_USER: jirabot
+      POSTGRES_PASSWORD: jirabot_secret
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/src/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./backend/src/database/schema.sql:/docker-entrypoint-initdb.d/02-schema.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jirabot -d jira_analytics']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Backend API + MCP Server ──────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jira-analytics-backend
+    environment:
+      DATABASE_URL: postgresql://jirabot:jirabot_secret@postgres:5432/jira_analytics
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: jira_analytics
+      DB_USER: jirabot
+      DB_PASSWORD: jirabot_secret
+      LLM_BASE_URL: http://host.docker.internal:11434
+      LLM_MODEL: mixtral:8x7b
+      EMBEDDING_MODEL: nomic-embed-text
+      EMBEDDING_DIMENSIONS: 1536
+      NODE_ENV: production
+      PORT: 3000
+      MCP_SERVER_PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-strong-random-secret}
+      JIRA_BASE_URL: ${JIRA_BASE_URL}
+      JIRA_EMAIL: ${JIRA_EMAIL}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN}
+      JIRA_SYNC_CRON: '0 */2 * * *'
+    ports:
+      - '3000:3000'
+      - '3001:3001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Angular Frontend ──────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: jira-analytics-frontend
+    ports:
+      - '4200:80'
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:
